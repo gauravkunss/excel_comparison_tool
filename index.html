@@ -1,0 +1,1159 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Excel File Comparison Tool</title>
+    <script src="https://unpkg.com/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            line-height: 1.6;
+            color: #333;
+            background-color: #f5f5f5;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 800px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 10px;
+            box-shadow: 0 0 20px rgba(0,0,0,0.1);
+            padding: 30px;
+        }
+
+        .header {
+            text-align: center;
+            margin-bottom: 30px;
+            border-bottom: 3px solid #007bff;
+            padding-bottom: 20px;
+        }
+
+        .header h1 {
+            color: #007bff;
+            font-size: 2.5em;
+            margin-bottom: 10px;
+        }
+
+        .header p {
+            color: #666;
+            font-size: 1.1em;
+        }
+
+        .upload-section {
+            margin-bottom: 25px;
+            padding: 20px;
+            border: 2px dashed #ddd;
+            border-radius: 8px;
+            transition: border-color 0.3s;
+        }
+
+        .upload-section:hover {
+            border-color: #007bff;
+        }
+
+        .upload-section.dragover {
+            border-color: #007bff;
+            background-color: #f8f9ff;
+        }
+
+        .upload-group {
+            margin-bottom: 20px;
+        }
+
+        label {
+            display: block;
+            font-weight: bold;
+            margin-bottom: 8px;
+            color: #555;
+        }
+
+        input[type="file"] {
+            width: 100%;
+            padding: 10px;
+            border: 2px solid #ddd;
+            border-radius: 5px;
+            background: white;
+            font-size: 14px;
+        }
+
+        input[type="text"] {
+            width: 100%;
+            padding: 12px;
+            border: 2px solid #ddd;
+            border-radius: 5px;
+            font-size: 14px;
+        }
+
+        input[type="file"]:focus,
+        input[type="text"]:focus {
+            outline: none;
+            border-color: #007bff;
+        }
+
+        .file-info {
+            margin-top: 8px;
+            font-size: 12px;
+            color: #666;
+        }
+
+        .file-status {
+            margin-top: 5px;
+            padding: 5px 10px;
+            border-radius: 3px;
+            font-size: 12px;
+            font-weight: bold;
+        }
+
+        .status-success {
+            background-color: #d4edda;
+            color: #155724;
+            border: 1px solid #c3e6cb;
+        }
+
+        .status-error {
+            background-color: #f8d7da;
+            color: #721c24;
+            border: 1px solid #f5c6cb;
+        }
+
+        .status-warning {
+            background-color: #fff3cd;
+            color: #856404;
+            border: 1px solid #ffeaa7;
+        }
+
+        .control-section {
+            text-align: center;
+            margin: 30px 0;
+        }
+
+        .btn {
+            background: #007bff;
+            color: white;
+            border: none;
+            padding: 15px 30px;
+            font-size: 16px;
+            border-radius: 5px;
+            cursor: pointer;
+            transition: background-color 0.3s;
+            margin: 5px;
+        }
+
+        .btn:hover:not(:disabled) {
+            background: #0056b3;
+        }
+
+        .btn:disabled {
+            background: #6c757d;
+            cursor: not-allowed;
+        }
+
+        .btn-download {
+            background: #28a745;
+        }
+
+        .btn-download:hover {
+            background: #218838;
+        }
+
+        .progress-section {
+            margin: 20px 0;
+            text-align: center;
+        }
+
+        .progress-bar {
+            width: 100%;
+            height: 20px;
+            background-color: #e9ecef;
+            border-radius: 10px;
+            overflow: hidden;
+            margin: 10px 0;
+        }
+
+        .progress-fill {
+            height: 100%;
+            background-color: #007bff;
+            width: 0%;
+            transition: width 0.3s;
+            border-radius: 10px;
+        }
+
+        .status-message {
+            margin: 15px 0;
+            padding: 15px;
+            border-radius: 5px;
+            text-align: center;
+            font-weight: bold;
+        }
+
+        .hidden {
+            display: none;
+        }
+
+        .comparison-results {
+            margin-top: 30px;
+            padding: 20px;
+            background-color: #f8f9fa;
+            border-radius: 8px;
+            border: 1px solid #dee2e6;
+        }
+
+        .results-summary {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 15px;
+            margin-bottom: 20px;
+        }
+
+        .summary-card {
+            background: white;
+            padding: 15px;
+            border-radius: 5px;
+            text-align: center;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+            min-width: 0; /* Allow shrinking */
+            overflow: hidden; /* Hide overflow */
+        }
+
+        .summary-number {
+            font-size: 2em;
+            font-weight: bold;
+            color: #007bff;
+            word-wrap: break-word;
+            word-break: break-all;
+            line-height: 1.2;
+            margin-bottom: 8px;
+        }
+
+        .summary-label {
+            font-size: 0.9em;
+            color: #666;
+            margin-top: 5px;
+        }
+
+        /* Special styling for filename cards */
+        .filename-card .summary-number {
+            font-size: 1.2em; /* Smaller font for filenames */
+            font-weight: normal;
+            max-height: 3.6em; /* Limit height to ~3 lines */
+            overflow: hidden;
+            text-overflow: ellipsis;
+            display: -webkit-box;
+            -webkit-line-clamp: 3;
+            -webkit-box-orient: vertical;
+        }
+
+        .error-section {
+            background-color: #f8d7da;
+            color: #721c24;
+            padding: 15px;
+            border-radius: 5px;
+            border: 1px solid #f5c6cb;
+            margin: 15px 0;
+        }
+
+        .error-section h4 {
+            margin-bottom: 10px;
+        }
+
+        .error-section ol, .error-section ul {
+            margin-left: 20px;
+            margin-top: 10px;
+        }
+
+        .error-section li {
+            margin-bottom: 5px;
+        }
+
+        .footer {
+            margin-top: 30px;
+            text-align: center;
+            color: #666;
+            font-size: 0.9em;
+            border-top: 1px solid #ddd;
+            padding-top: 20px;
+        }
+
+        .copyright {
+            font-size: 0.75em;
+            color: #888;
+            margin-top: 10px;
+            text-align: right;
+        }
+
+        @media (max-width: 600px) {
+            .container {
+                padding: 15px;
+            }
+            
+            .header h1 {
+                font-size: 2em;
+            }
+            
+            .btn {
+                width: 100%;
+                margin: 5px 0;
+            }
+
+            .results-summary {
+                grid-template-columns: 1fr;
+            }
+
+            .copyright {
+                text-align: center;
+                font-size: 0.7em;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>📊 Excel File Comparison Tool</h1>
+            <p>Compare two Excel files and generate a detailed difference report</p>
+        </div>
+
+        <div class="upload-section">
+            <div class="upload-group">
+                <label for="originalFile">📄 Original File (Excel .xlsx/.xls)</label>
+                <input type="file" id="originalFile" accept=".xlsx,.xls" />
+                <div class="file-info">Select the original Excel file for comparison</div>
+                <div id="originalStatus" class="file-status hidden"></div>
+            </div>
+
+            <div class="upload-group">
+                <label for="modifiedFile">📝 Modified File (Excel .xlsx/.xls)</label>
+                <input type="file" id="modifiedFile" accept=".xlsx,.xls" />
+                <div class="file-info">Select the modified Excel file for comparison</div>
+                <div id="modifiedStatus" class="file-status hidden"></div>
+            </div>
+
+            <div class="upload-group">
+                <label for="outputFilename">💾 Output Filename</label>
+                <input type="text" id="outputFilename" placeholder="comparison_report" />
+                <div class="file-info">Enter filename for the comparison report (without extension)</div>
+            </div>
+        </div>
+
+        <div class="control-section">
+            <button id="compareBtn" class="btn" disabled>🔍 Run Comparison</button>
+            <button id="downloadBtn" class="btn btn-download hidden">📥 Download Report</button>
+        </div>
+
+        <div class="progress-section hidden" id="progressSection">
+            <div class="progress-bar">
+                <div class="progress-fill" id="progressFill"></div>
+            </div>
+            <div id="progressText">Processing...</div>
+        </div>
+
+        <div id="statusMessage" class="status-message hidden"></div>
+        <div id="errorSection" class="error-section hidden"></div>
+        <div id="resultsSection" class="comparison-results hidden"></div>
+
+        <div class="footer">
+            <p>Excel File Comparison Tool v2.3 | Supports .xlsx and .xls formats | Maximum file size: 50MB</p>
+            <div class="copyright">Copyright: Gaurav Srivastava, SS&SC, Accenture Japan Ltd.</div>
+        </div>
+    </div>
+
+    <script>
+        class ExcelComparator {
+            constructor() {
+                this.originalFile = null;
+                this.modifiedFile = null;
+                this.originalData = null;
+                this.modifiedData = null;
+                this.comparisonResult = null;
+                
+                this.initializeEventListeners();
+                this.setDefaultFilename();
+            }
+
+            initializeEventListeners() {
+                // File input listeners
+                document.getElementById('originalFile').addEventListener('change', (e) => {
+                    this.handleFileUpload(e, 'original');
+                });
+                
+                document.getElementById('modifiedFile').addEventListener('change', (e) => {
+                    this.handleFileUpload(e, 'modified');
+                });
+
+                // Compare button
+                document.getElementById('compareBtn').addEventListener('click', () => {
+                    this.performComparison();
+                });
+
+                // Download button
+                document.getElementById('downloadBtn').addEventListener('click', () => {
+                    this.downloadReport();
+                });
+
+                // Drag and drop functionality
+                this.setupDragAndDrop();
+            }
+
+            setDefaultFilename() {
+                const now = new Date();
+                const timestamp = now.toISOString().slice(0, 19).replace(/[:.]/g, '-');
+                document.getElementById('outputFilename').value = `comparison_report_${timestamp}`;
+            }
+
+            setupDragAndDrop() {
+                const uploadSection = document.querySelector('.upload-section');
+                
+                ['dragenter', 'dragover', 'dragleave', 'drop'].forEach(eventName => {
+                    uploadSection.addEventListener(eventName, this.preventDefaults, false);
+                });
+
+                ['dragenter', 'dragover'].forEach(eventName => {
+                    uploadSection.addEventListener(eventName, () => {
+                        uploadSection.classList.add('dragover');
+                    }, false);
+                });
+
+                ['dragleave', 'drop'].forEach(eventName => {
+                    uploadSection.addEventListener(eventName, () => {
+                        uploadSection.classList.remove('dragover');
+                    }, false);
+                });
+
+                uploadSection.addEventListener('drop', this.handleDrop.bind(this), false);
+            }
+
+            preventDefaults(e) {
+                e.preventDefault();
+                e.stopPropagation();
+            }
+
+            handleDrop(e) {
+                const files = e.dataTransfer.files;
+                if (files.length > 0) {
+                    if (!this.originalFile) {
+                        document.getElementById('originalFile').files = files;
+                        this.handleFileUpload({target: {files: [files[0]]}}, 'original');
+                    } else if (!this.modifiedFile && files.length > 0) {
+                        document.getElementById('modifiedFile').files = files;
+                        this.handleFileUpload({target: {files: [files[0]]}}, 'modified');
+                    }
+                }
+            }
+
+            async handleFileUpload(event, fileType) {
+                const file = event.target.files[0];
+                const statusElement = document.getElementById(`${fileType}Status`);
+                
+                if (!file) {
+                    this.clearFileStatus(fileType);
+                    return;
+                }
+
+                // Validate file
+                const validation = this.validateFile(file);
+                if (!validation.isValid) {
+                    this.showFileStatus(fileType, validation.message, 'error');
+                    return;
+                }
+
+                try {
+                    this.showFileStatus(fileType, 'Loading file...', 'warning');
+                    
+                    const data = await this.readExcelFile(file);
+                    
+                    if (fileType === 'original') {
+                        this.originalFile = file;
+                        this.originalData = data;
+                    } else {
+                        this.modifiedFile = file;
+                        this.modifiedData = data;
+                    }
+
+                    this.showFileStatus(fileType, 
+                        `✅ Loaded: ${file.name} (${this.formatFileSize(file.size)}, ${data.SheetNames.length} sheets)`, 
+                        'success'
+                    );
+
+                    this.updateCompareButton();
+
+                } catch (error) {
+                    this.showFileStatus(fileType, `❌ Error loading file: ${error.message}`, 'error');
+                    console.error('File loading error:', error);
+                }
+            }
+
+            validateFile(file) {
+                // Check file type
+                const validTypes = [
+                    'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+                    'application/vnd.ms-excel',
+                    'application/octet-stream'
+                ];
+                
+                const validExtensions = ['.xlsx', '.xls'];
+                const hasValidExtension = validExtensions.some(ext => 
+                    file.name.toLowerCase().endsWith(ext)
+                );
+
+                if (!validTypes.includes(file.type) && !hasValidExtension) {
+                    return {
+                        isValid: false,
+                        message: 'Invalid file type. Please select an Excel file (.xlsx or .xls)'
+                    };
+                }
+
+                // Check file size (50MB limit)
+                const maxSize = 50 * 1024 * 1024;
+                if (file.size > maxSize) {
+                    return {
+                        isValid: false,
+                        message: `File too large. Maximum size is 50MB (current: ${this.formatFileSize(file.size)})`
+                    };
+                }
+
+                return { isValid: true };
+            }
+
+            async readExcelFile(file) {
+                return new Promise((resolve, reject) => {
+                    const reader = new FileReader();
+                    
+                    reader.onload = (e) => {
+                        try {
+                            const data = new Uint8Array(e.target.result);
+                            
+                            // Check for encryption indicators
+                            if (this.isEncryptedFile(data)) {
+                                reject(new Error('Encrypted files are not supported for comparison.\nPlease copy the content into a new blank file, save it, and try again.'));
+                                return;
+                            }
+                            
+                            const workbook = XLSX.read(data, { type: 'array' });
+                            
+                            // Additional check for password-protected files that might slip through
+                            if (!workbook.SheetNames || workbook.SheetNames.length === 0) {
+                                reject(new Error('Encrypted files are not supported for comparison.\nPlease copy the content into a new blank file, save it, and try again.'));
+                                return;
+                            }
+                            
+                            resolve(workbook);
+                        } catch (error) {
+                            // Check if the error indicates encryption/password protection
+                            if (error.message && (
+                                error.message.toLowerCase().includes('password') ||
+                                error.message.toLowerCase().includes('encrypted') ||
+                                error.message.toLowerCase().includes('protected') ||
+                                error.message.toLowerCase().includes('corrupt') ||
+                                error.message.includes('Unsupported file')
+                            )) {
+                                reject(new Error('Encrypted files are not supported for comparison.\nPlease copy the content into a new blank file, save it, and try again.'));
+                            } else {
+                                reject(new Error(`Failed to parse Excel file: ${error.message}`));
+                            }
+                        }
+                    };
+                    
+                    reader.onerror = () => {
+                        reject(new Error('Failed to read file'));
+                    };
+                    
+                    reader.readAsArrayBuffer(file);
+                });
+            }
+
+            isEncryptedFile(data) {
+                try {
+                    // Check for common encryption signatures
+                    const view = new DataView(data.buffer);
+                    
+                    // Check for OLE compound document signature (used by encrypted .xls files)
+                    if (data.length >= 8) {
+                        const oleSignature = [0xD0, 0xCF, 0x11, 0xE0, 0xA1, 0xB1, 0x1A, 0xE1];
+                        let isOLE = true;
+                        for (let i = 0; i < 8; i++) {
+                            if (data[i] !== oleSignature[i]) {
+                                isOLE = false;
+                                break;
+                            }
+                        }
+                        
+                        if (isOLE) {
+                            // Look for encryption indicators in OLE files
+                            const dataStr = Array.from(data.slice(0, Math.min(1024, data.length)))
+                                .map(byte => String.fromCharCode(byte))
+                                .join('');
+                            
+                            if (dataStr.includes('EncryptionInfo') || 
+                                dataStr.includes('EncryptedPackage') ||
+                                dataStr.includes('Microsoft.Container.EncryptionTransform')) {
+                                return true;
+                            }
+                        }
+                    }
+                    
+                    // Check for ZIP signature (XLSX files are ZIP archives)
+                    if (data.length >= 4) {
+                        const zipSignature = [0x50, 0x4B, 0x03, 0x04]; // "PK" signature
+                        let isZip = true;
+                        for (let i = 0; i < 4; i++) {
+                            if (data[i] !== zipSignature[i]) {
+                                isZip = false;
+                                break;
+                            }
+                        }
+                        
+                        if (isZip) {
+                            // For XLSX files, look for encryption indicators
+                            const dataStr = Array.from(data.slice(0, Math.min(2048, data.length)))
+                                .map(byte => String.fromCharCode(byte))
+                                .join('');
+                            
+                            if (dataStr.includes('EncryptionInfo') || 
+                                dataStr.includes('EncryptedPackage') ||
+                                !dataStr.includes('xl/workbook.xml')) {
+                                return true;
+                            }
+                        }
+                    }
+                    
+                    return false;
+                } catch (error) {
+                    // If we can't analyze the file structure, assume it might be encrypted
+                    return false;
+                }
+            }
+
+            showFileStatus(fileType, message, statusType) {
+                const statusElement = document.getElementById(`${fileType}Status`);
+                statusElement.textContent = message;
+                statusElement.className = `file-status status-${statusType}`;
+                statusElement.classList.remove('hidden');
+            }
+
+            clearFileStatus(fileType) {
+                const statusElement = document.getElementById(`${fileType}Status`);
+                statusElement.classList.add('hidden');
+                
+                if (fileType === 'original') {
+                    this.originalFile = null;
+                    this.originalData = null;
+                } else {
+                    this.modifiedFile = null;
+                    this.modifiedData = null;
+                }
+                
+                this.updateCompareButton();
+            }
+
+            updateCompareButton() {
+                const compareBtn = document.getElementById('compareBtn');
+                compareBtn.disabled = !(this.originalFile && this.modifiedFile);
+            }
+
+            async performComparison() {
+                try {
+                    this.showProgress(true);
+                    this.updateProgress(10, 'Validating file structures...');
+                    
+                    // Clear previous results
+                    this.hideElement('resultsSection');
+                    this.hideElement('errorSection');
+                    this.hideElement('downloadBtn');
+
+                    // Validate structures
+                    const structureValidation = this.validateStructures();
+                    if (!structureValidation.isValid) {
+                        throw new Error(structureValidation.message);
+                    }
+
+                    this.updateProgress(30, 'Comparing file contents...');
+                    
+                    // Perform comparison
+                    await this.compareFiles();
+                    
+                    this.updateProgress(80, 'Generating report...');
+                    
+                    // Generate report
+                    this.generateReport();
+                    
+                    this.updateProgress(100, 'Comparison completed!');
+                    
+                    setTimeout(() => {
+                        this.showProgress(false);
+                        this.showResults();
+                    }, 1000);
+
+                } catch (error) {
+                    this.showProgress(false);
+                    this.showError(error.message);
+                    console.error('Comparison error:', error);
+                }
+            }
+
+            validateStructures() {
+                // Check if both files have the same sheet names
+                const originalSheets = this.originalData.SheetNames;
+                const modifiedSheets = this.modifiedData.SheetNames;
+
+                if (originalSheets.length !== modifiedSheets.length) {
+                    return {
+                        isValid: false,
+                        message: `Different number of sheets: Original has ${originalSheets.length}, Modified has ${modifiedSheets.length}`
+                    };
+                }
+
+                for (let i = 0; i < originalSheets.length; i++) {
+                    if (originalSheets[i] !== modifiedSheets[i]) {
+                        return {
+                            isValid: false,
+                            message: `Sheet names don't match: "${originalSheets[i]}" vs "${modifiedSheets[i]}"`
+                        };
+                    }
+                }
+
+                return { isValid: true };
+            }
+
+            async compareFiles() {
+                const differences = [];
+                const sheetNames = this.originalData.SheetNames;
+
+                for (const sheetName of sheetNames) {
+                    const originalSheet = XLSX.utils.sheet_to_json(
+                        this.originalData.Sheets[sheetName], 
+                        { header: 1, defval: '' }
+                    );
+                    
+                    const modifiedSheet = XLSX.utils.sheet_to_json(
+                        this.modifiedData.Sheets[sheetName], 
+                        { header: 1, defval: '' }
+                    );
+
+                    // Compare dimensions
+                    const maxRows = Math.max(originalSheet.length, modifiedSheet.length);
+                    const maxCols = Math.max(
+                        Math.max(...originalSheet.map(row => row.length)),
+                        Math.max(...modifiedSheet.map(row => row.length))
+                    );
+
+                    for (let row = 0; row < maxRows; row++) {
+                        for (let col = 0; col < maxCols; col++) {
+                            const originalValue = (originalSheet[row] && originalSheet[row][col]) || '';
+                            const modifiedValue = (modifiedSheet[row] && modifiedSheet[row][col]) || '';
+
+                            if (originalValue !== modifiedValue) {
+                                differences.push({
+                                    sheet: sheetName,
+                                    row: row + 1,
+                                    col: col + 1,
+                                    cellRef: XLSX.utils.encode_cell({ r: row, c: col }),
+                                    originalValue: originalValue,
+                                    modifiedValue: modifiedValue
+                                });
+                            }
+                        }
+                    }
+                }
+
+                this.comparisonResult = {
+                    differences: differences,
+                    totalDifferences: differences.length,
+                    sheetsCompared: sheetNames.length,
+                    originalFile: this.originalFile.name,
+                    modifiedFile: this.modifiedFile.name,
+                    comparisonDate: new Date().toISOString()
+                };
+            }
+
+            generateReport() {
+                // Create new workbook for the report
+                const reportWorkbook = XLSX.utils.book_new();
+
+                // Create summary sheet
+                this.createSummarySheet(reportWorkbook);
+
+                // Create detailed differences sheet
+                this.createDifferencesSheet(reportWorkbook);
+
+                // Create comparison sheets for each original sheet
+                this.createComparisonSheets(reportWorkbook);
+
+                this.reportWorkbook = reportWorkbook;
+            }
+
+            createSummarySheet(workbook) {
+                const summaryData = [
+                    ['Excel File Comparison Report'],
+                    [''],
+                    ['Comparison Details'],
+                    ['Original File:', this.comparisonResult.originalFile],
+                    ['Modified File:', this.comparisonResult.modifiedFile],
+                    ['Comparison Date:', new Date(this.comparisonResult.comparisonDate).toLocaleString()],
+                    ['Total Sheets Compared:', this.comparisonResult.sheetsCompared],
+                    ['Total Differences Found:', this.comparisonResult.totalDifferences],
+                    [''],
+                    ['Summary by Sheet']
+                ];
+
+                // Add sheet-wise summary
+                const sheetSummary = {};
+                this.comparisonResult.differences.forEach(diff => {
+                    sheetSummary[diff.sheet] = (sheetSummary[diff.sheet] || 0) + 1;
+                });
+
+                summaryData.push(['Sheet Name', 'Differences Count']);
+                Object.entries(sheetSummary).forEach(([sheet, count]) => {
+                    summaryData.push([sheet, count]);
+                });
+
+                const summarySheet = XLSX.utils.aoa_to_sheet(summaryData);
+                XLSX.utils.book_append_sheet(workbook, summarySheet, 'Summary');
+            }
+
+            createDifferencesSheet(workbook) {
+                const diffData = [
+                    ['Sheet', 'Cell', 'Row', 'Column', 'Original Value', 'Modified Value', 'Change Description']
+                ];
+
+                this.comparisonResult.differences.forEach(diff => {
+                    // Get cell formatting info
+                    const originalCellInfo = this.originalData.Sheets[diff.sheet][diff.cellRef];
+                    const modifiedCellInfo = this.modifiedData.Sheets[diff.sheet][diff.cellRef];
+                    
+                    const formattedOriginal = this.formatValue(diff.originalValue, originalCellInfo);
+                    const formattedModified = this.formatValue(diff.modifiedValue, modifiedCellInfo);
+                    
+                    diffData.push([
+                        diff.sheet,
+                        diff.cellRef,
+                        diff.row,
+                        diff.col,
+                        formattedOriginal,
+                        formattedModified,
+                        `Original Value: ${formattedOriginal}, Changed Value: ${formattedModified}`
+                    ]);
+                });
+
+                const diffSheet = XLSX.utils.aoa_to_sheet(diffData);
+                
+                // Auto-size columns
+                const colWidths = [
+                    { wch: 15 }, // Sheet
+                    { wch: 8 },  // Cell
+                    { wch: 6 },  // Row
+                    { wch: 8 },  // Column
+                    { wch: 20 }, // Original Value
+                    { wch: 20 }, // Modified Value
+                    { wch: 40 }  // Change Description
+                ];
+                diffSheet['!cols'] = colWidths;
+
+                XLSX.utils.book_append_sheet(workbook, diffSheet, 'All Differences');
+            }
+
+            createComparisonSheets(workbook) {
+                this.originalData.SheetNames.forEach(sheetName => {
+                    const originalSheet = this.originalData.Sheets[sheetName];
+                    const modifiedSheet = this.modifiedData.Sheets[sheetName];
+                    
+                    // Convert to array format for easier manipulation
+                    const originalData = XLSX.utils.sheet_to_json(originalSheet, { header: 1, defval: '' });
+                    const modifiedData = XLSX.utils.sheet_to_json(modifiedSheet, { header: 1, defval: '' });
+                    
+                    // Create comparison sheet with highlighted differences
+                    const comparisonData = this.createComparisonData(originalData, modifiedData, sheetName);
+                    const comparisonSheet = XLSX.utils.aoa_to_sheet(comparisonData);
+                    
+                    XLSX.utils.book_append_sheet(workbook, comparisonSheet, `${sheetName}_Comparison`);
+                });
+            }
+
+            createComparisonData(originalData, modifiedData, sheetName) {
+                const maxRows = Math.max(originalData.length, modifiedData.length);
+                const maxCols = Math.max(
+                    Math.max(...originalData.map(row => row.length)),
+                    Math.max(...modifiedData.map(row => row.length))
+                );
+
+                const comparisonData = [];
+
+                for (let row = 0; row < maxRows; row++) {
+                    const comparisonRow = [];
+                    
+                    for (let col = 0; col < maxCols; col++) {
+                        const originalValue = (originalData[row] && originalData[row][col]) || '';
+                        const modifiedValue = (modifiedData[row] && modifiedData[row][col]) || '';
+
+                        if (originalValue !== modifiedValue) {
+                            // Get original cell formatting info
+                            const originalCellRef = XLSX.utils.encode_cell({ r: row, c: col });
+                            const modifiedCellRef = XLSX.utils.encode_cell({ r: row, c: col });
+                            const originalCellInfo = this.originalData.Sheets[sheetName][originalCellRef];
+                            const modifiedCellInfo = this.modifiedData.Sheets[sheetName][modifiedCellRef];
+                            
+                            // Format numbers with cell formatting context
+                            const formattedOriginal = this.formatValue(originalValue, originalCellInfo);
+                            const formattedModified = this.formatValue(modifiedValue, modifiedCellInfo);
+                            comparisonRow.push(`Original Value: ${formattedOriginal}, Changed Value: ${formattedModified}`);
+                        } else {
+                            // Get original cell formatting info
+                            const cellRef = XLSX.utils.encode_cell({ r: row, c: col });
+                            const cellInfo = this.originalData.Sheets[sheetName][cellRef];
+                            comparisonRow.push(this.formatValue(originalValue, cellInfo));
+                        }
+                    }
+                    
+                    comparisonData.push(comparisonRow);
+                }
+
+                return comparisonData;
+            }
+
+            formatValue(value, originalCell = null) {
+                // Check if the original cell was formatted as percentage
+                if (originalCell && originalCell.t === 'n' && originalCell.z && 
+                    (originalCell.z.includes('%') || originalCell.z.includes('percent'))) {
+                    // This is a percentage value stored as decimal
+                    const percentValue = Number((value * 100).toFixed(2));
+                    return this.formatNumber(percentValue) + '%';
+                }
+                
+                // Check if value is a number
+                if (typeof value === 'number') {
+                    return this.formatNumber(value);
+                }
+                
+                // Check if value is a string that represents a number or percentage
+                if (typeof value === 'string' && value.trim() !== '') {
+                    const trimmedValue = value.trim();
+                    
+                    // Handle percentage values that already have % sign
+                    if (trimmedValue.endsWith('%')) {
+                        const percentValue = trimmedValue.slice(0, -1); // Remove % sign
+                        if (!isNaN(percentValue)) {
+                            const numValue = parseFloat(percentValue);
+                            return this.formatNumber(numValue) + '%';
+                        }
+                    }
+                    
+                    // Handle regular numbers
+                    if (!isNaN(trimmedValue)) {
+                        const numValue = parseFloat(trimmedValue);
+                        return this.formatNumber(numValue);
+                    }
+                }
+                
+                // Return original value if not a number or percentage
+                return value;
+            }
+
+            formatNumber(num) {
+                // Round to 2 decimal places
+                const rounded = Number(num.toFixed(2));
+                
+                // Convert to string and split by decimal point
+                const parts = rounded.toString().split('.');
+                
+                // Add commas to the integer part
+                parts[0] = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+                
+                // Join back with decimal part (if exists)
+                return parts.join('.');
+            }
+
+            downloadReport() {
+                try {
+                    const filename = document.getElementById('outputFilename').value || 'comparison_report';
+                    const wbout = XLSX.write(this.reportWorkbook, { bookType: 'xlsx', type: 'binary' });
+                    
+                    // Convert to blob
+                    const blob = new Blob([this.s2ab(wbout)], { type: 'application/octet-stream' });
+                    
+                    // Create download link
+                    const url = window.URL.createObjectURL(blob);
+                    const a = document.createElement('a');
+                    a.href = url;
+                    a.download = `${filename}.xlsx`;
+                    document.body.appendChild(a);
+                    a.click();
+                    document.body.removeChild(a);
+                    window.URL.revokeObjectURL(url);
+                    
+                    this.showStatus('Report downloaded successfully!', 'success');
+                } catch (error) {
+                    this.showError(`Download failed: ${error.message}`);
+                }
+            }
+
+            s2ab(s) {
+                const buf = new ArrayBuffer(s.length);
+                const view = new Uint8Array(buf);
+                for (let i = 0; i < s.length; i++) {
+                    view[i] = s.charCodeAt(i) & 0xFF;
+                }
+                return buf;
+            }
+
+            showResults() {
+                const resultsSection = document.getElementById('resultsSection');
+                
+                resultsSection.innerHTML = `
+                    <h3>📊 Comparison Results</h3>
+                    <div class="results-summary">
+                        <div class="summary-card">
+                            <div class="summary-number">${this.formatNumber(this.comparisonResult.totalDifferences)}</div>
+                            <div class="summary-label">Total Differences</div>
+                        </div>
+                        <div class="summary-card">
+                            <div class="summary-number">${this.formatNumber(this.comparisonResult.sheetsCompared)}</div>
+                            <div class="summary-label">Sheets Compared</div>
+                        </div>
+                        <div class="summary-card filename-card">
+                            <div class="summary-number" title="${this.originalFile.name}">${this.originalFile.name}</div>
+                            <div class="summary-label">Original File</div>
+                        </div>
+                        <div class="summary-card filename-card">
+                            <div class="summary-number" title="${this.modifiedFile.name}">${this.modifiedFile.name}</div>
+                            <div class="summary-label">Modified File</div>
+                        </div>
+                    </div>
+                    <p><strong>Comparison completed successfully!</strong> The report includes:</p>
+                    <ul>
+                        <li>Summary of all differences found</li>
+                        <li>Detailed list of all changes by cell</li>
+                        <li>Sheet-by-sheet comparison with highlighted differences</li>
+                        <li>Numbers formatted to 2 decimal places with comma separators</li>
+                        <li>Percentages formatted to 2 decimal places</li>
+                        <li>Original formatting preserved where possible</li>
+                    </ul>
+                `;
+                
+                resultsSection.classList.remove('hidden');
+                document.getElementById('downloadBtn').classList.remove('hidden');
+            }
+
+            showProgress(show) {
+                const progressSection = document.getElementById('progressSection');
+                if (show) {
+                    progressSection.classList.remove('hidden');
+                } else {
+                    progressSection.classList.add('hidden');
+                }
+            }
+
+            updateProgress(percentage, text) {
+                document.getElementById('progressFill').style.width = `${percentage}%`;
+                document.getElementById('progressText').textContent = text;
+            }
+
+            showStatus(message, type) {
+                const statusElement = document.getElementById('statusMessage');
+                statusElement.textContent = message;
+                statusElement.className = `status-message status-${type}`;
+                statusElement.classList.remove('hidden');
+                
+                setTimeout(() => {
+                    statusElement.classList.add('hidden');
+                }, 5000);
+            }
+
+            showError(message) {
+                const errorSection = document.getElementById('errorSection');
+                
+                // Handle multiline error messages
+                const formattedMessage = message.replace(/\n/g, '<br>');
+                
+                // Check if it's an encryption error to provide specific guidance
+                const isEncryptionError = message.includes('Encrypted files are not supported');
+                
+                if (isEncryptionError) {
+                    errorSection.innerHTML = `
+                        <h4>🔒 Encrypted File Detected</h4>
+                        <p>${formattedMessage}</p>
+                        <p><strong>How to resolve this:</strong></p>
+                        <ol>
+                            <li>Open the encrypted file in Excel</li>
+                            <li>Enter your password when prompted</li>
+                            <li>Select all content (Ctrl+A)</li>
+                            <li>Copy the content (Ctrl+C)</li>
+                            <li>Create a new blank Excel file</li>
+                            <li>Paste the content (Ctrl+V)</li>
+                            <li>Save the new file without encryption</li>
+                            <li>Use the new unencrypted file for comparison</li>
+                        </ol>
+                    `;
+                } else {
+                    errorSection.innerHTML = `
+                        <h4>❌ Error</h4>
+                        <p>${formattedMessage}</p>
+                        <p><strong>Please check:</strong></p>
+                        <ul>
+                            <li>Both files are valid Excel files (.xlsx or .xls)</li>
+                            <li>Files have identical structure (same sheets, columns, and row count)</li>
+                            <li>Files are not corrupted or password protected</li>
+                            <li>File sizes are under 50MB</li>
+                        </ul>
+                    `;
+                }
+                
+                errorSection.classList.remove('hidden');
+            }
+
+            hideElement(elementId) {
+                document.getElementById(elementId).classList.add('hidden');
+            }
+
+            formatFileSize(bytes) {
+                if (bytes === 0) return '0 Bytes';
+                const k = 1024;
+                const sizes = ['Bytes', 'KB', 'MB', 'GB'];
+                const i = Math.floor(Math.log(bytes) / Math.log(k));
+                return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
+            }
+        }
+
+        // Initialize the application when the page loads
+        document.addEventListener('DOMContentLoaded', () => {
+            // Check browser compatibility
+            if (typeof XLSX === 'undefined') {
+                document.body.innerHTML = `
+                    <div class="container">
+                        <div class="error-section">
+                            <h2>❌ Library Loading Error</h2>
+                            <p>The Excel processing library failed to load. Please check your internet connection and refresh the page.</p>
+                            <p>This application requires the SheetJS library to function properly.</p>
+                        </div>
+                    </div>
+                `;
+                return;
+            }
+
+            if (!window.FileReader) {
+                document.body.innerHTML = `
+                    <div class="container">
+                        <div class="error-section">
+                            <h2>❌ Browser Compatibility Error</h2>
+                            <p>Your browser doesn't support file reading capabilities required for this application.</p>
+                            <p>Please use a modern browser like Chrome, Firefox, Edge, or Safari.</p>
+                        </div>
+                    </div>
+                `;
+                return;
+            }
+
+            // Initialize the application
+            new ExcelComparator();
+            
+            console.log('Excel File Comparison Tool v2.3 initialized successfully');
+        });
+    </script>
+</body>
+</html>
